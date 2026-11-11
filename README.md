@@ -8,15 +8,15 @@ The objective is to understand how local neighbourhood information determines gr
 
 The 1-WL algorithm iteratively refines vertex colours using the current colour of a vertex and the multiset of colours in its neighbourhood.
 
-For a vertex \(v\), the refinement signature is
+For a vertex $v$, the refinement signature is
 
-\[
+```math
 s_{t+1}(v)=
 \left(
 c_t(v),
 \{\!\{c_t(u):u\in N(v)\}\!\}
 \right).
-\]
+```
 
 Vertices with identical signatures receive identical new colours.
 
@@ -24,22 +24,25 @@ The implementation uses deterministic signatures instead of random hashing and p
 
 ## 2. Current Implementation
 
-The initial implementation includes:
+The implementation includes:
 
 - Graph representation using adjacency dictionaries.
 - Validation of simple undirected graphs.
 - Initial colour assignment for labelled and unlabelled graphs.
 - Signature construction and one-round colour refinement.
 - Shared colour assignment across multiple graphs.
-- Colour histograms and basic distinguishability checks.
+- Colour histogram comparisons from iteration zero through convergence.
+- An inconclusive result when the iteration limit is reached before stability or a histogram difference.
+
+Both graphs share a colour mapping at initialization and at every refinement round. The joint colour partition stabilizes when a round creates no additional colour classes, since each signature retains the previous colour.
 
 ## 3. Initial Graph Experiments
 
 An important example studied in this project is
 
-\[
-C_6 \quad \text{versus} \quad C_3\cup C_3.
-\]
+```math
+C_6 \quad \text{versus} \quad C_3\sqcup C_3.
+```
 
 These graphs are non-isomorphic but both are 2-regular and contain six vertices.
 
@@ -58,11 +61,9 @@ The next stage investigates message-passing neural networks, focusing on:
 
 ## 5. Project Roadmap
 
-1. Complete iterative 1-WL refinement and convergence detection.
-2. Test distinguishable and indistinguishable graph pairs.
-3. Implement GCN and GIN using PyTorch.
-4. Conduct controlled expressivity experiments.
-5. Analyse results, limitations and theoretical implications.
+1. Implement GCN and GIN using PyTorch.
+2. Conduct controlled expressivity experiments.
+3. Analyse results, limitations and theoretical implications.
 
 ## 6. Technologies
 

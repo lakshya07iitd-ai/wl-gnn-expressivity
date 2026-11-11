@@ -7,6 +7,7 @@ from src.wl.refinement import (
     refine_graphs,
     color_histogram,
     is_distinguished,
+    compare_graphs,
 )
 
 
@@ -123,3 +124,39 @@ def test_c6_vs_two_triangles():
     assert not is_distinguished(refined_g, refined_h)
     assert color_histogram(refined_g) == {0: 6}
     assert color_histogram(refined_h) == {0: 6}
+
+
+
+def test_compare_distinguishable_graphs():
+    g = make_path()
+    h = {0: [], 1: [2], 2: [1]}
+
+    assert compare_graphs(g, h) == {
+        "status": "distinguished",
+        "distinguishing_iteration": 1,
+    }
+
+
+def test_comparison_with_iteration_limit():
+    g = make_path()
+    h = {0: [1], 1: [0, 2], 2: [1]}
+
+    assert compare_graphs(g, h, max_iterations=1) == {
+        "status": "inconclusive",
+        "distinguishing_iteration": None,
+    }
+    assert compare_graphs(g, h, max_iterations=2)["status"] == "indistinguishable"
+
+
+def test_comparison_uses_shared_initial_labels():
+    assert compare_graphs(
+        {0: []}, {1: []}, labels_g={0: "red"}, labels_h={1: "blue"},
+        max_iterations=0,
+    ) == {"status": "distinguished", "distinguishing_iteration": 0}
+
+
+def test_comparison_stabilizes_on_c6_vs_two_triangles():
+    assert compare_graphs(make_cycle_6(), make_two_triangles()) == {
+        "status": "indistinguishable",
+        "distinguishing_iteration": None,
+    }
