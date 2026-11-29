@@ -11,6 +11,7 @@ import random
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -55,21 +56,29 @@ def write_csv(path, rows):
 
 
 def aggregation_experiment():
-    # A one-node receiving neighborhood, encoded without trainable weights.
     examples = {
-        "multiplicity": ([1., 1.], [1.]),
-        "same_sum_different_values": ([1., 3.], [2., 2.]),
+        "multiplicity": ([1.0, 1.0], [1.0]),
+        "same_sum_different_values": ([1.0, 3.0], [2.0, 2.0]),
     }
     rows = []
     for name, (left, right) in examples.items():
         for operation in ("sum", "mean", "max"):
+
             def reduce(values):
                 x = torch.tensor(values).reshape(-1, 1)
-                a = torch.ones((len(values), len(values)))
+                a = torch.ones((1, len(values)))
                 return aggregate(a, x, operation)[0, 0].item()
+
             a, b = reduce(left), reduce(right)
-            rows.append({"case": name, "operation": operation,
-                         "left": a, "right": b, "separates": a != b})
+            rows.append(
+                {
+                    "case": name,
+                    "operation": operation,
+                    "left": a,
+                    "right": b,
+                    "separates": a != b,
+                }
+            )
     return rows
 
 
@@ -99,8 +108,6 @@ def fit_pair(pair, architecture, seed, args):
         embedding = model.embed(adjacency, features, membership)
         accuracy = (logits.argmax(1) == labels).float().mean().item()
         final_distance = torch.linalg.vector_norm(embedding[0] - embedding[1]).item()
-        # Relabelings of the same two structures are an invariance check,
-        # not an independent generalization benchmark.
         generator = torch.Generator().manual_seed(seed + 10000)
         permuted, permutation_labels = [], []
         for label, (a, x) in enumerate(tensors):
@@ -115,35 +122,48 @@ def fit_pair(pair, architecture, seed, args):
         reference = logits[expected]
         permutation_error = (perm_logits - reference).abs().max().item()
     return {
-        "seed": seed, "architecture": architecture,
+        "seed": seed,
+        "architecture": architecture,
         "parameters": sum(p.numel() for p in model.parameters()),
         "initial_embedding_distance": initial_distance,
         "final_embedding_distance": final_distance,
-        "initial_loss": history[0], "final_loss": history[-1],
-        "fit_accuracy": accuracy, "permutation_accuracy": perm_accuracy,
+        "initial_loss": history[0],
+        "final_loss": history[-1],
+        "fit_accuracy": accuracy,
+        "permutation_accuracy": perm_accuracy,
         "max_permutation_logit_error": permutation_error,
     }, history
 
 
 def summarize(results, args):
     lines = [
-        "# Controlled expressivity experiments", "",
+        "# Controlled expressivity experiments",
+        "",
         "These are two-graph fitting diagnostics, not a dataset-generalization benchmark.",
         "All graphs have six vertices and identical scalar-one node features. No node IDs,",
         "degree features, positional encodings, dropout or normalization layers are used.",
-        "Both models pool every depth (including input) and concatenate the readouts.", "",
+        "Both models pool every depth (including input) and concatenate the readouts.",
+        "",
         f"Configuration: {args.layers} layers, hidden width {args.hidden_dim}, {args.epochs} Adam updates,",
-        f"learning rate {args.lr}, {args.readout} readout, seeds {args.seeds}.", "",
+        f"learning rate {args.lr}, {args.readout} readout, seeds {args.seeds}.",
+        "",
         "| Graph pair | 1-WL | Model | Mean fit accuracy | Mean final loss |",
         "| --- | --- | --- | --- | --- |",
     ]
     for name in graph_pairs():
         for architecture in ("gcn", "gin"):
-            group = [r for r in results if r["pair"] == name and r["architecture"] == architecture]
+            group = [
+                r for r in results if r["pair"] == name and r["architecture"] == architecture
+            ]
             acc = np.mean([r["fit_accuracy"] for r in group])
             loss = np.mean([r["final_loss"] for r in group])
-            lines.append(f'| {name} | {group[0]["wl_status"]} | {architecture.upper()} | {acc:.1%} | {loss:.6f} |')
-    lines += ["", "## Interpretation", "",
+            lines.append(
+                f"| {name} | {group[0]['wl_status']} | {architecture.upper()} | {acc:.1%} | {loss:.6f} |"
+            )
+    lines += [
+        "",
+        "## Interpretation",
+        "",
         "- C6 and two triangles are 1-WL-equivalent with uniform initial labels. Both architectures",
         "  receive mathematically identical representations under this feature/readout setup.",
         "  Failing to fit their opposite labels is an architectural limitation, not missing training.",
@@ -162,8 +182,10 @@ def summarize(results, args):
         "  the fitted structures only. It does not measure generalization to unseen graph structures.",
         "- Small floating-point permutation differences are expected from summation order.",
         "- GIN and GCN have different parameter counts; counts are included in the CSV. This is",
-        "  a structural demonstration, not a parameter-matched accuracy competition.", "",
-        "## Files", "",
+        "  a structural demonstration, not a parameter-matched accuracy competition.",
+        "",
+        "## Files",
+        "",
         "- `aggregation.csv`: raw sum/mean/max counterexamples.",
         "- `pair_results.csv`: every model, seed, embedding distance and fitting result.",
         "- `loss_curves.csv`: loss before training and after every update.",
@@ -195,19 +217,39 @@ def main():
         for architecture in ("gcn", "gin"):
             for seed in args.seeds:
                 row, history = fit_pair(pair, architecture, seed, args)
-                row = {"pair": name, "wl_status": wl["status"],
-                       "wl_iteration": wl["distinguishing_iteration"], **row}
+                row = {
+                    "pair": name,
+                    "wl_status": wl["status"],
+                    "wl_iteration": wl["distinguishing_iteration"],
+                    **row,
+                }
                 results.append(row)
                 histories[name, architecture, seed] = history
-                curve_rows.extend({"pair": name, "architecture": architecture,
-                                   "seed": seed, "epoch": e, "loss": loss}
-                                  for e, loss in enumerate(history))
-                print(f'{name:28s} {architecture} seed={seed} fit={row["fit_accuracy"]:.0%} loss={row["final_loss"]:.6f}', flush=True)
+                curve_rows.extend(
+                    {
+                        "pair": name,
+                        "architecture": architecture,
+                        "seed": seed,
+                        "epoch": e,
+                        "loss": loss,
+                    }
+                    for e, loss in enumerate(history)
+                )
+                print(
+                    f"{name:28s} {architecture} seed={seed} fit={row['fit_accuracy']:.0%} loss={row['final_loss']:.6f}",
+                    flush=True,
+                )
     write_csv(args.output / "aggregation.csv", aggregation_experiment())
     write_csv(args.output / "pair_results.csv", results)
     write_csv(args.output / "loss_curves.csv", curve_rows)
-    config = {**vars(args), "output": str(args.output), "python": platform.python_version(),
-              "torch": torch.__version__, "numpy": np.__version__, "matplotlib": matplotlib.__version__}
+    config = {
+        **vars(args),
+        "output": str(args.output),
+        "python": platform.python_version(),
+        "torch": torch.__version__,
+        "numpy": np.__version__,
+        "matplotlib": matplotlib.__version__,
+    }
     (args.output / "config.json").write_text(json.dumps(config, indent=2) + "\n")
     (args.output / "README.md").write_text(summarize(results, args))
     fig, axes = plt.subplots(2, 3, figsize=(14, 7), constrained_layout=True)
@@ -217,17 +259,35 @@ def main():
             curves = np.array([histories[name, architecture, s] for s in args.seeds])
             mean, std = curves.mean(0), curves.std(0)
             epochs = np.arange(len(mean))
-            axes[0, col].plot(epochs, mean, label=architecture.upper(), color=colors[architecture])
-            axes[0, col].fill_between(epochs, mean - std, mean + std, color=colors[architecture], alpha=.15)
-            accuracies = [r["fit_accuracy"] for r in results if r["pair"] == name and r["architecture"] == architecture]
-            axes[1, col].bar(position, np.mean(accuracies), color=colors[architecture], alpha=.65)
-            offsets = np.linspace(-.12, .12, len(accuracies))
-            axes[1, col].scatter(position + offsets, accuracies, color="black", s=16, zorder=3)
-        axes[0, col].set(title=name.replace("_", " "), xlabel="Adam updates", ylabel="Cross-entropy")
-        axes[0, col].axhline(np.log(2), color="gray", ls="--", lw=.8, label="ln(2)")
+            axes[0, col].plot(
+                epochs, mean, label=architecture.upper(), color=colors[architecture]
+            )
+            axes[0, col].fill_between(
+                epochs, mean - std, mean + std, color=colors[architecture], alpha=0.15
+            )
+            accuracies = [
+                r["fit_accuracy"]
+                for r in results
+                if r["pair"] == name and r["architecture"] == architecture
+            ]
+            axes[1, col].bar(
+                position, np.mean(accuracies), color=colors[architecture], alpha=0.65
+            )
+            offsets = np.linspace(-0.12, 0.12, len(accuracies))
+            axes[1, col].scatter(
+                position + offsets, accuracies, color="black", s=16, zorder=3
+            )
+        axes[0, col].set(
+            title=name.replace("_", " "), xlabel="Adam updates", ylabel="Cross-entropy"
+        )
+        axes[0, col].axhline(np.log(2), color="gray", ls="--", lw=0.8, label="ln(2)")
         axes[0, col].legend(fontsize=8)
-        axes[1, col].set(xticks=[0, 1], xticklabels=["GCN", "GIN"], ylim=(0, 1.1), ylabel="Fit accuracy")
-    fig.suptitle("Constant-feature graph diagnostics: means across seeds; dots show individual seeds")
+        axes[1, col].set(
+            xticks=[0, 1], xticklabels=["GCN", "GIN"], ylim=(0, 1.1), ylabel="Fit accuracy"
+        )
+    fig.suptitle(
+        "Constant-feature graph diagnostics: means across seeds; dots show individual seeds"
+    )
     fig.savefig(args.output / "expressivity.png", dpi=150)
     plt.close(fig)
 
