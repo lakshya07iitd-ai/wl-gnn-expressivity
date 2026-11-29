@@ -1,0 +1,75 @@
+\documentclass[11pt]{article}
+\pdfmapfile{+cm.map}
+\usepackage[margin=0.78in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor}
+\usepackage[colorlinks=true,urlcolor=teal,linkcolor=teal]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\newcommand{\one}{\mathbf{1}}
+\begin{document}
+{\small\color{teal} COMPUTER SCIENCE \quad / \quad EXPERIMENTAL RESEARCH NOTE}\par
+{\LARGE\bfseries What a graph network can count:\\three six-vertex tests of message passing}\par
+Lakshya Sharma \quad $\cdot$ \quad Indian Institute of Technology Delhi\par
+\hrule
+\section*{Abstract}
+A hexagon and two separate triangles look different on paper. To a vertex that starts with the same feature as every other vertex, both look like two neighbours sending the same message. This study uses three pairs of graphs to trace when this ambiguity survives training. A normalized graph convolutional network (GCN) and a graph isomorphism network (GIN) both fitted a path and a star in all five runs. Neither fitted the hexagon and the two triangles. On a third pair, the hexagon and the complete bipartite graph $K_{3,3}$, only GIN fitted both labels. The difference can be explained before training: symmetric normalization cancels degree on a regular graph, while summation can preserve it. These experiments illustrate established expressivity results on examples small enough to check by hand.
+\section{Three pairs, three questions}
+Every graph has six vertices. Every vertex starts with the number one. This rules out two shortcuts: counting vertices and recognizing a particular vertex name. The task on each pair is to give the two graphs different labels.
+\begin{center}
+\begin{tabular}{@{}lll@{}}\toprule
+Pair & Degrees in the two graphs & Question \\ \midrule
+Path / star & $1,1,2,2,2,2$ / $1,1,1,1,1,5$ & Can the models fit a clear difference?\\
+Cycle / two triangles & all 2 / all 2 & Can either detect disconnectedness here?\\
+Cycle / $K_{3,3}$ & all 2 / all 3 & Does the update retain degree?\\ \bottomrule
+\end{tabular}
+\end{center}
+One-dimensional Weisfeiler--Leman refinement (1-WL) gives a reference answer. At each round a vertex reports its old colour and the sorted multiset of its neighbours' colours. Equal reports receive one shared colour across both graphs. Different colour histograms certify that the graphs are different. Matching histograms at convergence say only that this test did not distinguish them.
+\par
+With uniform initial colours, the first round sorts vertices by degree. This settles the path/star and cycle/$K_{3,3}$ pairs immediately. For the cycle and the triangles, suppose every vertex has colour $c$. Every report is then $(c,[c,c])$, so all vertices again have one colour. Induction proves that no later round will reveal which graph is connected.
+\newpage
+\section{Where the two updates differ}
+Write $A$ for the adjacency matrix, $\widetilde A=A+I$ and $\widetilde D$ for the diagonal matrix of row sums of $\widetilde A$. The GCN uses the propagation operator of Kipf and Welling [1]:
+\[
+ S=\widetilde D^{-1/2}\widetilde A\widetilde D^{-1/2},\qquad
+ H'=\operatorname{ReLU}(SHW+\one b^\top).
+\]
+On a $d$-regular graph, $S=(A+I)/(d+1)$. Each row sums to one. If every vertex carries the same vector $h$, then $S(\one h^\top)=\one h^\top$. The learned transformation that follows is the same for every vertex and independent of $d$. Repeating layers cannot recover the cancelled degree. Pooling at any depth gives the same sum on two regular graphs of equal size, even when their degrees differ.
+\par
+The GIN update [2] passes a different quantity to its learned map:
+\[
+ h'_v=\operatorname{ReLU}\!\left(\operatorname{MLP}\!\left((1+\epsilon)h_v+
+                 \sum_{u\in N(v)}h_u\right)\right).
+\]
+For the cycle and $K_{3,3}$, the first inputs to the MLP are $3+\epsilon$ and $4+\epsilon$, respectively. The MLP can preserve this difference. For the cycle and the triangles both inputs are $3+\epsilon$; the same induction as for colour refinement applies. This argument distinguishes a difference that can be learned from information that never reaches the classifier.
+\par
+Summation alone does not identify every multiset. For $[1,1]$ and $[1]$, sums differ but means and maxima agree. For $[1,3]$ and $[2,2]$, the sums and means agree while the maxima differ. The expressivity result for GIN relies on suitable injective maps [2]; it does not say that a raw scalar sum, or any particular trained network, matches 1-WL on every input.
+\section{Experimental protocol}
+Each architecture was fitted separately to each pair, with labels 0 and 1 in the order shown on page 1. The networks use three message-passing layers of width 16 and ReLU activations. The GIN uses a two-linear-layer MLP at each depth and a trainable $\epsilon$ initialized to zero. Both classifiers concatenate the sum of the node features at the input and at all three learned depths. A linear head maps the resulting 49 coordinates to two logits. The GCN has 676 trainable parameters; the GIN has 1,495.
+\par
+Each fit uses both graphs in one batch, 300 Adam updates at learning rate 0.01, and cross-entropy loss. Seeds 0 through 4 give 30 fits in total. For each fit the trained network also processes 20 random vertex orderings of each graph. The orderings check invariance; they do not introduce a single new graph structure. The measurements below use the CPU float32 runs in the repository.
+\newpage
+\section{Results}
+\begin{center}
+\begin{tabular}{@{}llrrr@{}}\toprule
+Pair & Model & Both labels correct & Mean loss & Embedding gap (range)\\ \midrule
+Path / star & GCN & 5/5 & 0.000216 & 4.88--8.24\\
+ & GIN & 5/5 & 0.000017 & 17.25--35.07\\
+Cycle / two triangles & GCN & 0/5 & 0.693147 & 0\\
+ & GIN & 0/5 & 0.693147 & 0\\
+Cycle / $K_{3,3}$ & GCN & 0/5 & 0.693147 & $3.93\cdot10^{-7}$--$1.32\cdot10^{-6}$\\
+ & GIN & 5/5 & 0.000037 & 24.59--33.76\\ \bottomrule
+\end{tabular}
+\end{center}
+{\small Table 1. Successful fits out of five seeds. The gap is the Euclidean distance between the two final graph embeddings before the linear head. Its scale depends on the learned weights.}
+\par
+The cycle/triangles result is easiest to read from the loss. If a classifier must assign both graphs the same probability $p$ for class 1, its average loss is $-\tfrac12\log[p(1-p)]$, minimized at $p=1/2$ with loss $\log 2$. Both networks reached that value. In the GIN run with seed 3, raw argmax accuracy was 0\%, although the recorded embedding gap was zero and accuracy over relabelings was 50\%. A nearly tied floating-point decision is a poor measure of separation; the loss and the exact symmetry give the useful answer. Across all 30 fits the largest recorded logit change under the relabeling check was below $2\cdot10^{-6}$.
+\begin{center}
+\includegraphics[width=.85\linewidth]{results/expressivity.png}\\
+{\small Figure 1. Loss over training (mean and one standard deviation) and final fit accuracy. Each dot is a seed; the dashed line marks $\log 2$.}
+\end{center}
+\textbf{Scope.} The examples isolate two losses of information: two identical local neighbourhoods can hide connectivity, and normalization can erase degree even when 1-WL retains it. The study uses two structures per fit and unequal model sizes. It does not rank the models on unseen graphs. A direct follow-up is to add degree as an input feature: that supplies exactly the information missing on cycle/$K_{3,3}$, while leaving cycle/two triangles symmetric.
+\par
+{\small\textbf{References.} [1] T. N. Kipf and M. Welling. \href{https://arxiv.org/abs/1609.02907}{Semi-Supervised Classification with Graph Convolutional Networks}. ICLR, 2017.\\
+{}[2] K. Xu, W. Hu, J. Leskovec and S. Jegelka. \href{https://arxiv.org/abs/1810.00826}{How Powerful are Graph Neural Networks?} ICLR, 2019.\\
+\textbf{Code and measurements:} \href{https://github.com/lakshya07iitd-ai/wl-gnn-expressivity}{github.com/lakshya07iitd-ai/wl-gnn-expressivity}.}
+\end{document}
