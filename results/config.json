@@ -1,0 +1,19 @@
+{
+  "epochs": 300,
+  "hidden_dim": 16,
+  "layers": 3,
+  "lr": 0.01,
+  "readout": "sum",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "output": "results",
+  "python": "3.12.14",
+  "torch": "2.5.1+cpu",
+  "numpy": "2.3.5",
+  "matplotlib": "3.10.8"
+}

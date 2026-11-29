@@ -1,0 +1,7 @@
+case,operation,left,right,separates
+multiplicity,sum,2.0,1.0,True
+multiplicity,mean,1.0,1.0,False
+multiplicity,max,1.0,1.0,False
+same_sum_different_values,sum,4.0,4.0,False
+same_sum_different_values,mean,2.0,2.0,False
+same_sum_different_values,max,3.0,2.0,True
