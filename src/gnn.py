@@ -30,10 +30,12 @@ def batch_graphs(graphs):
         raise ValueError("Cannot batch an empty graph list")
     adjacency = torch.block_diag(*(a for a, _ in graphs))
     features = torch.cat([x for _, x in graphs])
-    membership = torch.cat([
-        torch.full((len(x),), i, dtype=torch.long, device=x.device)
-        for i, (_, x) in enumerate(graphs)
-    ])
+    membership = torch.cat(
+        [
+            torch.full((len(x),), i, dtype=torch.long, device=x.device)
+            for i, (_, x) in enumerate(graphs)
+        ]
+    )
     return adjacency, features, membership
 
 
@@ -103,12 +105,7 @@ class GINLayer(nn.Module):
 
 
 class GraphClassifier(nn.Module):
-    """GCN or GIN with pooled representations concatenated across all depths.
-
-    Both architectures use the same readout/head, with constant input features
-    in the experiments. Finite trained GINs are not guaranteed to realize every
-    distinction that 1-WL can make.
-    """
+    """Classify a graph using pooled node features from every depth."""
 
     def __init__(self, architecture="gin", hidden_dim=16, layers=3, readout="sum"):
         super().__init__()
@@ -120,9 +117,9 @@ class GraphClassifier(nn.Module):
             raise ValueError("Readout must be sum, mean or max")
         layer_type = GCNLayer if architecture == "gcn" else GINLayer
         dimensions = [1] + [hidden_dim] * layers
-        self.layers = nn.ModuleList([
-            layer_type(dimensions[i], dimensions[i + 1]) for i in range(layers)
-        ])
+        self.layers = nn.ModuleList(
+            [layer_type(dimensions[i], dimensions[i + 1]) for i in range(layers)]
+        )
         self.readout = readout
         self.head = nn.Linear(1 + hidden_dim * layers, 2)
 
