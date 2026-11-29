@@ -1,4 +1,3 @@
-
 import pytest
 
 from src.wl.refinement import (
@@ -76,15 +75,13 @@ def test_refinement_separates_center():
     assert refined[0] == refined[2]
     assert refined[0] != refined[1]
 
+
 def test_shared_refinement():
     graph = make_path()
 
     colors = initialize_colors(graph)
 
-    result = refine_graphs(
-        [graph, graph],
-        [colors, colors]
-    )
+    result = refine_graphs([graph, graph], [colors, colors])
 
     assert result[0] == result[1]
 
@@ -116,15 +113,11 @@ def test_c6_vs_two_triangles():
     colors_g = initialize_colors(g)
     colors_h = initialize_colors(h)
 
-    refined_g, refined_h = refine_graphs(
-        [g, h],
-        [colors_g, colors_h]
-    )
+    refined_g, refined_h = refine_graphs([g, h], [colors_g, colors_h])
 
     assert not is_distinguished(refined_g, refined_h)
     assert color_histogram(refined_g) == {0: 6}
     assert color_histogram(refined_h) == {0: 6}
-
 
 
 def test_compare_distinguishable_graphs():
@@ -150,7 +143,10 @@ def test_comparison_with_iteration_limit():
 
 def test_comparison_uses_shared_initial_labels():
     assert compare_graphs(
-        {0: []}, {1: []}, labels_g={0: "red"}, labels_h={1: "blue"},
+        {0: []},
+        {1: []},
+        labels_g={0: "red"},
+        labels_h={1: "blue"},
         max_iterations=0,
     ) == {"status": "distinguished", "distinguishing_iteration": 0}
 
